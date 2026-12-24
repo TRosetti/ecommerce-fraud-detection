@@ -1,7 +1,7 @@
 [project]
-name = "coupon-acceptance-prediction"
+name = "ecommerce-fraud-detection"
 version = "0.1.0"
-description = "Predicting whether a driver accepts an in-vehicle coupon (ML Zoomcamp 2026 capstone 1)"
+description = "Detecting fraud in e-commerce purchases at a guest one-page checkout (ML Zoomcamp 2026 capstone 1)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
