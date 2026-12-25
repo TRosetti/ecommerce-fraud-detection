@@ -21,3 +21,4 @@ data/*.csv
 # Personal notes (not part of the project)
 GUIA-*.md
 ESTUDO-OFFLINE.md
+POST-*.md
