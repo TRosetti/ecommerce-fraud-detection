@@ -118,3 +118,13 @@ The dataset lacks signals that real checkouts use against fraud and that would l
 - card issued in a different country from the IP
 - shipping address different from the billing address
 - declined payment attempts before the purchase
+
+## Use of AI
+
+I use Claude (Anthropic) as an assistant in this project. So far, it has:
+
+- helped me plan the steps of the project and set up the repository (the uv environment and git)
+- computed the dataset statistics shown in [Dataset](#dataset), from the files I downloaded
+- written this README from my description of the problem, and I reviewed it
+
+I downloaded the dataset and checked its contents myself. I'll update this section as the project progresses.
