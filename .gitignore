@@ -17,3 +17,7 @@ wheels/
 
 # Data (downloaded from Kaggle, license "Unknown": not committed)
 data/*.csv
+
+# Personal notes (not part of the project)
+GUIA-*.md
+ESTUDO-OFFLINE.md
