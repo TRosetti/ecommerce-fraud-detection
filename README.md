@@ -129,5 +129,6 @@ I use Claude (Anthropic) as an assistant in this project. So far, it has:
 - explained the pandas methods I needed (such as `pd.merge_asof`) with small examples of its own, and reviewed the notebook code I wrote
 - translated and edited my summary of the first data checks
 - written the end of the IP-to-country step in the notebook: the breakdown of the IPs with no country, dropping the range columns, the share of unknown countries, the top countries and the notes that explain them
+- written the notes that explain the repeat-purchase counts, the account features and the feature lists, the labels of two printed results, and the summary of the data preparation
 
 I downloaded the dataset and checked its contents myself. I wrote the rest of the notebook code, with its reviews. I'll update this section as the project progresses.
