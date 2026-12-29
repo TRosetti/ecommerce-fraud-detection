@@ -131,5 +131,7 @@ I use Claude (Anthropic) as an assistant in this project. So far, it has:
 - written the end of the IP-to-country step in the notebook: the breakdown of the IPs with no country, dropping the range columns, the share of unknown countries, the top countries and the notes that explain them
 - written the notes that explain the repeat-purchase counts, the account features and the feature lists, the labels of two printed results, and the summary of the data preparation
 - written the loop that checks the time-based split, and the notes that explain the split
+- fixed my first version of the fraud-rate-by-month chart (tick labels, average line, legend and titles), split out its table and written the note under it
+- written the rest of the EDA, from the risk-ratio tables on: the tables with and without the January attack, mutual information, correlations, the purchase value comparison, their notes and the EDA summary
 
-I downloaded the dataset and checked its contents myself. I wrote the rest of the notebook code, with its reviews. I'll update this section as the project progresses.
+I downloaded the dataset and checked its contents myself. Up to the fraud-rate-by-month chart, I wrote the rest of the notebook code and Claude reviewed it. From the risk-ratio tables on, to finish on time, Claude writes the code and I review it. I'll update this section as the project progresses.
