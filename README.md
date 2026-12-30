@@ -133,5 +133,6 @@ I use Claude (Anthropic) as an assistant in this project. So far, it has:
 - written the loop that checks the time-based split, and the notes that explain the split
 - fixed my first version of the fraud-rate-by-month chart (tick labels, average line, legend and titles), split out its table and written the note under it
 - written the rest of the EDA, from the risk-ratio tables on: the tables with and without the January attack, mutual information, correlations, the purchase value comparison, their notes and the EDA summary
+- written the models section: the four models and their parameter grids, the boosting-rounds check, the class-weight tests, the comparison and precision-recall curves, the tests without January and with the account features, their notes and the summary
 
 I downloaded the dataset and checked its contents myself. Up to the fraud-rate-by-month chart, I wrote the rest of the notebook code and Claude reviewed it. From the risk-ratio tables on, to finish on time, Claude writes the code and I review it. I'll update this section as the project progresses.
