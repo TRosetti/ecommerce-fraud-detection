@@ -2,8 +2,6 @@
 
 Capstone 1 project for [ML Zoomcamp 2026](https://github.com/DataTalksClub/machine-learning-zoomcamp): a model that scores each purchase at a one-page guest checkout and decides whether to approve it, send it to review or block it.
 
-> Work in progress.
-
 ## Problem description
 
 Many online stores use a **one-page guest checkout**: the buyer pays without creating an account or logging in. Fewer steps mean more completed sales, but the store also knows very little about who is buying.
@@ -86,13 +84,60 @@ uvx kaggle datasets download vbinh002/fraud-ecommerce -p data --unzip
 - **Split by time:** the oldest purchases go to training, the next ones to validation and the most recent ones to testing, the same way the model would run in production.
 - **Models:** logistic regression, decision tree, random forest and XGBoost. Each one is tuned and trained both with and without extra weight on the fraud class.
 - **Account comparison:** the best model is trained again with the account features.
-- **Thresholds:** set from the cost of approving a fraud and of blocking a good customer.
+- **Thresholds:** set from the cost of approving a fraud, of blocking a good customer and of a manual review, with a limit on how many purchases the team can review.
 
 ## Results
 
-_TODO: EDA summary, model comparison, guest model vs. account model, and the chosen thresholds._
+All the numbers come from [notebook.ipynb](notebook.ipynb).
+
+**EDA.** Most of the fraud in the training period is one bot attack in January: 7,600 purchases made 1 second after sign-up, all between 1 and 13 January. In January, 76.5% of the purchases are fraud; from February to August the rate stays between 4.5% and 4.8% every month. Outside the attack, the one strong signal is a device that was used before: about 23% fraud, 5 times the average. The other features (source, browser, country, hour, purchase value) barely move the fraud rate. Validation and test have no bots and 4.6% fraud, so a random model has a PR-AUC of 0.046.
+
+**Models.** Best result of each model on validation:
+
+| Model | Parameters | PR-AUC | ROC AUC |
+|---|---|---|---|
+| Logistic regression | `C=10`, balanced class weights | 0.113 | 0.621 |
+| Decision tree | `max_depth=15`, `min_samples_leaf=200` | 0.121 | 0.611 |
+| Random forest | 200 trees, `max_depth=20`, balanced class weights | 0.117 | 0.609 |
+| **XGBoost** | `eta=0.05`, `max_depth=3`, `min_child_weight=1`, 200 rounds | **0.126** | **0.626** |
+| Random model | | 0.046 | 0.500 |
+
+XGBoost is the final model. Class weights only helped the logistic regression. Training without the January attack changed PR-AUC by only 0.002, so the final model keeps January and still knows what an attack looks like.
+
+**Guest model vs. account model.** Adding the account features (time from sign-up to purchase, age and sex) gives a PR-AUC of 0.1260 against 0.1263 without them. Their signal was in the January bots, which validation doesn't have. In this dataset, a guest checkout loses nothing by not asking for an account.
+
+**Decisions.** The costs are hypotheses, not data from a real shop:
+
+- an approved fraud costs the purchase value;
+- a blocked good customer costs a 20% margin on the purchase;
+- a manual review costs 2, and the team can review at most 2% of the purchases.
+
+With these costs, the thresholds chosen on validation are **review from 0.13** and **block from 0.19**. They stay the same for margins from 10% to 20%. From about 25%, blocking a good customer costs too much, and the model should review instead of blocking. The reason: blocking pays when the chance of fraud is above margin / (1 + margin), and a device used before has about 23% fraud.
+
+**Test set** (used once, at the end):
+
+- PR-AUC 0.144 (random model: 0.046) and ROC AUC 0.639.
+- With the thresholds, the model cuts the cost of fraud by 11.8% against approving everything.
+- It blocks 6.1% of the purchases, almost all of them from a device used before, and sends 0.7% to review. It stops 432 of the 1,389 frauds, and blocks 1,408 good customers to do it.
+
+The gain is real but small. Without the bots, a guest checkout knows too little to tell most fraud from a normal purchase. [Next steps](#next-steps) lists the signals that would help.
 
 ## How to run
+
+### Files
+
+| File | What it does |
+|---|---|
+| `notebook.ipynb` | Data preparation, EDA, model selection, thresholds and the test evaluation |
+| `train.py` | Trains the final model on train + validation, checks it on the test set and saves it to `model.bin` |
+| `model.bin` | The trained model (DictVectorizer + XGBoost pipeline) and its two thresholds |
+| `predict.py` | The web service (FastAPI): `POST /predict` scores a purchase, `GET /health` checks that it runs |
+| `test.py` | Sends three example purchases to the service |
+| `Dockerfile` | Container image of the service |
+| `k8s/` | Kubernetes deployment and service, for a local [kind](https://kind.sigs.k8s.io/) cluster |
+| `pyproject.toml`, `uv.lock` | Dependencies, managed with uv |
+
+### Environment
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run this from the project folder:
 
@@ -100,15 +145,101 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run 
 uv sync
 ```
 
+This creates a virtual environment in `.venv` with the exact versions from `uv.lock`. Run the commands below with `uv run`, or activate the environment first with `source .venv/bin/activate`.
+
 > macOS only: XGBoost needs the OpenMP runtime (`brew install libomp`).
 
-Download the data as described in [Getting the data](#getting-the-data), then start Jupyter:
+### Notebook
+
+Download the data as described in [Getting the data](#getting-the-data), then start Jupyter and run all the cells of `notebook.ipynb` (about 3 minutes):
 
 ```bash
 uv run jupyter notebook
 ```
 
-_TODO: training script, prediction API, Docker and cloud deployment._
+### Training
+
+```bash
+uv run python train.py
+```
+
+It prints the test results and writes `model.bin`. The repository already has a `model.bin`, so you can run the service and the container without downloading the data.
+
+### Web service
+
+```bash
+uv run uvicorn predict:app --host 0.0.0.0 --port 9696
+```
+
+In another terminal:
+
+```bash
+uv run python test.py
+```
+
+```
+first purchase from this device    fraud probability 0.044 -> approve
+device used once before (SEO)      fraud probability 0.186 -> review
+device used once before (direct)   fraud probability 0.299 -> block
+```
+
+Or with `curl`:
+
+```bash
+curl -X POST http://localhost:9696/predict \
+  -H "Content-Type: application/json" \
+  -d '{"purchase_value": 33, "source": "Direct", "browser": "IE", "country": "France", "purchase_hour": 16, "purchase_weekday": 6, "device_purchases_before": 1, "ip_purchases_before": 0}'
+```
+
+The answer has the fraud probability and the decision: `{"fraud_probability": 0.299..., "decision": "block"}`. The interactive docs are at http://localhost:9696/docs.
+
+The request has the 8 guest features. The checkout computes them before calling the service:
+
+| Field | Values |
+|---|---|
+| `purchase_value` | Purchase amount, above 0 |
+| `source` | `SEO`, `Ads` or `Direct` |
+| `browser` | `Chrome`, `IE`, `Safari`, `FireFox` or `Opera` |
+| `country` | Country of the IP address, or `Unknown` (the default) |
+| `purchase_hour` | 0 to 23 |
+| `purchase_weekday` | 0 (Monday) to 6 (Sunday) |
+| `device_purchases_before` | Earlier purchases from the same device |
+| `ip_purchases_before` | Earlier purchases from the same IP address |
+
+In a real shop, the two repeat counts would come from the checkout's purchase history, for example a database or a cache keyed by device and IP.
+
+### Docker
+
+```bash
+docker build -t fraud-detection:v1 .
+docker run -it --rm -p 9696:9696 fraud-detection:v1
+```
+
+Then, in another terminal, `uv run python test.py`.
+
+### Kubernetes (local, with kind)
+
+The service runs on a local Kubernetes cluster created with [kind](https://kind.sigs.k8s.io/), as in module 10 of the course. You need kind and kubectl installed, and the image built in the previous step.
+
+```bash
+kind create cluster --name fraud
+kind load docker-image fraud-detection:v1 --name fraud
+kubectl apply -f k8s/
+kubectl rollout status deployment/fraud-detection
+kubectl port-forward service/fraud-detection 8080:80
+```
+
+In another terminal:
+
+```bash
+uv run python test.py http://localhost:8080/predict
+```
+
+The test on the kind cluster: on the left, the service and the port-forward handling the three requests; on the right, the three decisions.
+
+![Testing the service on a local kind cluster](images/kind-test.png)
+
+To remove the cluster: `kind delete cluster --name fraud`.
 
 ## Next steps
 
@@ -134,5 +265,8 @@ I use Claude (Anthropic) as an assistant in this project. So far, it has:
 - fixed my first version of the fraud-rate-by-month chart (tick labels, average line, legend and titles), split out its table and written the note under it
 - written the rest of the EDA, from the risk-ratio tables on: the tables with and without the January attack, mutual information, correlations, the purchase value comparison, their notes and the EDA summary
 - written the models section: the four models and their parameter grids, the boosting-rounds check, the class-weight tests, the comparison and precision-recall curves, the tests without January and with the account features, their notes and the summary
+- written the decisions section (the cost-based thresholds and the margin test) and the final evaluation on the test set
+- written `train.py`, `predict.py`, `test.py`, the `Dockerfile` and the Kubernetes files, and tested the service locally, in Docker and on a kind cluster
+- written the Results and How to run sections of this README
 
 I downloaded the dataset and checked its contents myself. Up to the fraud-rate-by-month chart, I wrote the rest of the notebook code and Claude reviewed it. From the risk-ratio tables on, to finish on time, Claude writes the code and I review it. I'll update this section as the project progresses.

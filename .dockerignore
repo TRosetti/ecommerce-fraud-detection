@@ -1,0 +1,10 @@
+# Only pyproject.toml, uv.lock, .python-version, predict.py and model.bin go into the image
+.venv
+.git
+data
+*.ipynb
+.ipynb_checkpoints
+GUIA-*.md
+ESTUDO-OFFLINE.md
+POST-*
+k8s
